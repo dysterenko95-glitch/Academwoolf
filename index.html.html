@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>WOLF ACADEMY PRO — ИИ-Наставник и Интерактивная Доска</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: rgba(17, 25, 40, 0.85);
+    --border: rgba(255, 255, 255, 0.12);
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif; }
+  body {
+    background: radial-gradient(circle at 15% 15%, #13223f 0%, #070b14 55%, #05080f 100%);
+    color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    background: rgba(11, 17, 32, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border); padding: 14px 20px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.18rem; letter-spacing: 0.4px; }
+  .brand-badge { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #05080f; padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 900; }
+  nav { display: flex; gap: 6px; background: rgba(255,255,255,0.04); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+  nav button {
+    background: transparent; border: none; color: var(--muted); padding: 8px 14px;
+    border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: 0.2s;
+  }
+  nav button.active { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #05080f; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.35); }
+
+  main { flex: 1; max-width: 1240px; width: 100%; margin: 0 auto; padding: 18px 14px; }
+  .tab { display: none; animation: slideUp 0.25s ease; }
+  .tab.active { display: block; }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .studio-grid { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .studio-grid { grid-template-columns: 1fr; } }
+
+  .chalkboard {
+    background: radial-gradient(ellipse at center, #143829 0%, #0a1f16 100%);
+    border: 11px solid #2d1b15;
+    box-shadow: inset 0 0 55px rgba(0,0,0,0.8), 0 18px 38px rgba(0,0,0,0.6), 0 0 0 2px #5d4037;
+    border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .board-status-bar {
+    display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem;
+    color: #6ee7b7; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 8px;
+  }
+  .live-dot { display: inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 8px #10b981; }
+  #board-text {
+    font-family: 'Chalkboard SE', 'Comic Sans MS', sans-serif;
+    font-size: 1.04rem; line-height: 1.58; color: #f1f5f9; white-space: pre-wrap; min-height: 105px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+  }
+  #board-canvas {
+    width: 100%; height: 220px; background: rgba(0, 0, 0, 0.25); border-radius: 12px;
+    border: 1px dashed rgba(255, 255, 255, 0.22); cursor: crosshair; touch-action: none; display: block;
+  }
+  .board-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .tool-btn {
+    background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #e2e8f0; padding: 7px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  }
+
+  .command-deck {
+    background: var(--surface); backdrop-filter: blur(12px); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px; margin-top: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .input-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type="text"], input[type="password"], select {
+    background: rgba(7, 11, 20, 0.85); border: 1px solid var(--border); color: var(--text);
+    padding: 12px 14px; border-radius: 12px; flex: 1; font-size: 16px; min-width: 185px; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15); }
+  .btn-main {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #05080f;
+    border: none; padding: 12px 20px; border-radius: 12px; font-weight: 800; font-size: 0.95rem;
+    cursor: pointer; box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+  }
+  .upload-pill {
+    background: rgba(56, 189, 248, 0.12); border: 1px dashed var(--accent); color: var(--accent);
+    padding: 9px 14px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .preview-img { max-height: 64px; border-radius: 8px; display: none; border: 1px solid var(--accent); }
+
+  .mentor-card {
+    background: var(--surface); backdrop-filter: blur(16px); border: 1px solid var(--border);
+    border-radius: 20px; padding: 16px; text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+  }
+  .mentor-speech {
+    background: #f8fafc; color: #0f172a; padding: 11px 13px; border-radius: 14px;
+    font-size: 0.9rem; font-weight: 600; margin-bottom: 10px; position: relative; min-height: 48px;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  }
+  .mentor-speech::after {
+    content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+    border-width: 8px 8px 0; border-style: solid; border-color: #f8fafc transparent transparent;
+  }
+  #wolf-canvas { width: 250px; height: 250px; margin: 0 auto; display: block; }
+
+  .glass-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+  .quiz-opt {
+    display: block; width: 100%; text-align: left; background: rgba(7, 11, 20, 0.8); border: 1px solid var(--border);
+    color: var(--text); padding: 14px; border-radius: 12px; margin-top: 10px; cursor: pointer; font-size: 0.96rem;
+  }
+  .quiz-opt.correct { background: rgba(16, 185, 129, 0.22); border-color: var(--success); }
+  .quiz-opt.wrong { background: rgba(239, 68, 68, 0.22); border-color: var(--danger); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">WOLF ACADEMY <span class="brand-badge">PRO</span></div>
+  <nav>
+    <button type="button" class="active" onclick="openTab('practice', this)">Доска</button>
+    <button type="button" onclick="openTab('tests', this)">Тесты по фото</button>
+    <button type="button" onclick="openTab('settings', this)">Настройка ИИ</button>
+  </nav>
+</header>
+
+<main>
+  <section id="practice" class="tab active">
+    <div class="studio-grid">
+      <div>
+        <div class="chalkboard">
+          <div class="board-status-bar">
+            <span><span class="live-dot"></span>Интерактивная грифельная доска</span>
+            <span id="ai-badge">Демо-режим</span>
+          </div>
+          <div id="board-text">Привет! Загрузи фото конспекта, задачи или лекции снизу — я разберу материал на доске, построю схему и проверю твои знания.</div>
+          <canvas id="board-canvas" width="760" height="220"></canvas>
+          <div class="board-toolbar">
+            <span style="font-size:0.78rem; color:#6ee7b7;">Рисуй заметки прямо на доске</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="tool-btn" onclick="clearBoard()">Очистить</button>
+              <button type="button" class="tool-btn" onclick="toggleSound()" id="sound-btn">Звук: ВКЛ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="command-deck">
+          <div class="input-row">
+            <label class="upload-pill">
+              Прикрепить фото лекции / задания
+              <input type="file" id="board-photo" accept="image/*" style="display:none" onchange="handlePhoto(this, 'photo-preview')">
+            </label>
+            <img id="photo-preview" class="preview-img" alt="Предпросмотр">
+            <button type="button" class="tool-btn" id="clear-photo-btn" style="display:none" onclick="removePhoto()">Убрать</button>
+          </div>
+          <div class="input-row">
+            <input type="text" id="topic-input" placeholder="Что объяснить? (или просто прикрепи фото)">
+            <button type="button" class="btn-main" onclick="explainOnBoard()">Разобрать на доске</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mentor-card">
+        <div class="mentor-speech" id="wolf-speech">Готов к разбору! Кидай фото или тему.</div>
+        <canvas id="wolf-canvas" width="260" height="260"></canvas>
+        <div style="margin-top:8px; display:flex; gap:8px; justify-content:center;">
+          <button type="button" class="tool-btn" onclick="setWolfState('angry', 'Р-р-р! Не отвлекайся, учи билеты!')">Разозлить</button>
+          <button type="button" class="tool-btn" onclick="setWolfState('happy', 'Отличная работа! Идём на пятёрку!')">Похвалить</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tests" class="tab">
+    <div class="glass-panel">
+      <h2 style="margin-bottom:6px;">Генератор тестов по фото или теме</h2>
+      <p style="color:var(--muted); margin-bottom:14px; font-size:0.92rem;">Прикрепи фото страницы лекции или введи тему — Волк проверит твои знания.</p>
+      <div class="input-row" style="margin-bottom:10px;">
+        <label class="upload-pill">
+          Фото для теста
+          <input type="file" id="quiz-photo" accept="image/*" style="display:none" onchange="handlePhoto(this, 'quiz-preview')">
+        </label>
+        <img id="quiz-preview" class="preview-img" alt="Предпросмотр теста">
+      </div>
+      <div class="input-row">
+        <input type="text" id="quiz-topic" placeholder="Тема теста (необязательно, если есть фото)">
+        <button type="button" class="btn-main" onclick="generateQuiz()">Создать вопрос</button>
+      </div>
+    </div>
+    <div class="glass-panel" id="quiz-box" style="display:none;">
+      <h3 id="q-question" style="margin-bottom:8px;"></h3>
+      <div id="q-options"></div>
+    </div>
+  </section>
+
+  <section id="settings" class="tab">
+    <div class="glass-panel">
+      <h2 style="margin-bottom:8px;">Подключение бесплатного ИИ (без VPN)</h2>
+      <p style="color:var(--muted); margin-bottom:14px; line-height:1.55; font-size:0.92rem;">
+        1. <b>Groq (рекомендуется для РФ без VPN, читает фото):</b> получи бесплатный ключ на console.groq.com/keys<br>
+        2. <b>OpenRouter (работает в РФ без VPN):</b> ключ на openrouter.ai/keys<br>
+        3. <b>Google Gemini (с VPN):</b> ключ на aistudio.google.com/app/apikey
+      </p>
+      <div class="input-row" style="margin-bottom:10px;">
+        <select id="provider-select">
+          <option value="groq">Groq (Бесплатно, без VPN, видит фото)</option>
+          <option value="openrouter">OpenRouter (Бесплатно, без VPN)</option>
+          <option value="gemini">Google Gemini (Нужен VPN)</option>
+        </select>
+      </div>
+      <div class="input-row">
+        <input type="password" id="api-key-input" placeholder="Вставь сюда API-ключ...">
+        <button type="button" class="btn-main" onclick="saveApiKey()">Сохранить</button>
+      </div>
+      <p id="key-status" style="margin-top:10px; color:var(--success); font-weight:600;"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+var apiKey = localStorage.getItem('wolf_api_key') || '';
+var provider = localStorage.getItem('wolf_provider') || 'groq';
+var soundEnabled = true;
+var uploadedBase64 = null;
+var uploadedMime = null;
+var audioCtx = null;
+var wolfMood = 'idle';
+
+document.getElementById('provider-select').value = provider;
+if (apiKey) {
+  document.getElementById('api-key-input').value = apiKey;
+  document.getElementById('ai-badge').textContent = 'ИИ активен (' + provider.toUpperCase() + ')';
+}
+
+function openTab(id, btn) {
+  var tabs = document.querySelectorAll('.tab');
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+  var btns = document.querySelectorAll('nav button');
+  for (var j = 0; j < btns.length; j++) btns[j].classList.remove('active');
+  document.getElementById(id).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+function saveApiKey() {
+  apiKey = document.getElementById('api-key-input').value.trim();
+  provider = document.getElementById('provider-select').value;
+  localStorage.setItem('wolf_api_key', apiKey);
+  localStorage.setItem('wolf_provider', provider);
+  document.getElementById('key-status').textContent = apiKey ? 'Ключ сохранён! Переходи на вкладку «Доска».' : 'Ключ удалён';
+  document.getElementById('ai-badge').textContent = apiKey ? 'ИИ активен (' + provider.toUpperCase() + ')' : 'Демо-режим';
+}
+
+function handlePhoto(input, previewId) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  uploadedMime = file.type;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var dataUrl = e.target.result;
+    uploadedBase64 = dataUrl.split(',')[1];
+    var img = document.getElementById(previewId);
+    img.src = dataUrl;
+    img.style.display = 'inline-block';
+    if (previewId === 'photo-preview') document.getElementById('clear-photo-btn').style.display = 'inline-block';
+    setWolfState('happy', 'Фото загружено! Нажимай кнопку — разберём!');
+  };
+  reader.readAsDataURL(file);
+}
+
+function removePhoto() {
+  uploadedBase64 = null;
+  uploadedMime = null;
+  document.getElementById('board-photo').value = '';
+  document.getElementById('photo-preview').style.display = 'none';
+  document.getElementById('clear-photo-btn').style.display = 'none';
+}
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  try {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    if (type === 'growl') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(92, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(48, audioCtx.currentTime + 0.45);
+      gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.45);
+    } else if (type === 'happy') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(740, audioCtx.currentTime + 0.12);
+      gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.3);
+    }
+  } catch (e) {}
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('sound-btn').textContent = soundEnabled ? 'Звук: ВКЛ' : 'Звук: ВЫКЛ';
+}
+
+function setWolfState(state, msg) {
+  wolfMood = state;
+  if (msg) document.getElementById('wolf-speech').textContent = msg;
+  if (state === 'angry') playSound('growl');
+  if (state === 'happy') playSound('happy');
+}
+
+var wCanvas = document.getElementById('wolf-canvas');
+var wCtx = wCanvas.getContext('2d');
+var tick = 0;
+
+function drawRealisticWolf() {
+  tick += 0.06;
+  wCtx.clearRect(0, 0, 260, 260);
+  var bob = wolfMood === 'angry' ? Math.sin(tick * 8) * 4 : Math.sin(tick) * 3;
+  var shakeX = wolfMood === 'angry' ? Math.cos(tick * 11) * 5 : 0;
+
+  wCtx.save();
+  wCtx.translate(130 + shakeX, 135 + bob);
+
+  var aura = wCtx.createRadialGradient(0, -10, 10, 0, -10, 115);
+  if (wolfMood === 'angry') {
+    aura.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
+    aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+  } else if (wolfMood === 'happy') {
+    aura.addColorStop(0, 'rgba(16, 185, 129, 0.32)');
+    aura.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  } else {
+    aura.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  }
+  wCtx.fillStyle = aura;
+  wCtx.beginPath(); wCtx.arc(0, -10, 115, 0, Math.PI * 2); wCtx.fill();
+
+  var tailAngle = wolfMood === 'happy' ? Math.sin(tick * 4) * 0.35 : Math.sin(tick * 0.8) * 0.1;
+  wCtx.save();
+  wCtx.translate(45, 70);
+  wCtx.rotate(tailAngle);
+  var tailGrad = wCtx.createLinearGradient(0, 0, 50, -60);
+  tailGrad.addColorStop(0, '#334155');
+  tailGrad.addColorStop(1, '#94a3b8');
+  wCtx.fillStyle = tailGrad;
+  wCtx.beginPath();
+  wCtx.moveTo(0, 0);
+  wCtx.quadraticCurveTo(65, -20, 55, -75);
+  wCtx.quadraticCurveTo(25, -55, 0, -15);
+  wCtx.fill();
+  wCtx.restore();
+
+  var suitGrad = wCtx.createLinearGradient(-65, 35, 65, 125);
+  suitGrad.addColorStop(0, '#1e293b');
+  suitGrad.addColorStop(1, '#090d16');
+  wCtx.fillStyle = suitGrad;
+  wCtx.beginPath();
+  wCtx.moveTo(-62, 120);
+  wCtx.quadraticCurveTo(-55, 42, 0, 42);
+  wCtx.quadraticCurveTo(55, 42, 62, 120);
+  wCtx.fill();
+
+  wCtx.fillStyle = '#f8fafc';
+  wCtx.beginPath(); wCtx.moveTo(-18, 44); wCtx.lineTo(0, 92); wCtx.lineTo(18, 44); wCtx.fill();
+  wCtx.fillStyle = wolfMood === 'angry' ? '#ef4444' : '#38bdf8';
+  wCtx.beginPath(); wCtx.moveTo(-5, 52); wCtx.lineTo(5, 52); wCtx.lineTo(8, 102); wCtx.lineTo(0, 112); wCtx.lineTo(-8, 102); wCtx.fill();
+
+  function drawEar(side) {
+    wCtx.save();
+    wCtx.scale(side, 1);
+    var earGrad = wCtx.createLinearGradient(20, -45, 62, -108);
+    earGrad.addColorStop(0, '#475569');
+    earGrad.addColorStop(1, '#1e293b');
+    wCtx.fillStyle = earGrad;
+    wCtx.beginPath(); wCtx.moveTo(18, -45); wCtx.lineTo(58, -108); wCtx.lineTo(64, -32); wCtx.fill();
+    wCtx.fillStyle = '#cbd5e1';
+    wCtx.beginPath(); wCtx.moveTo(26, -48); wCtx.lineTo(52, -92); wCtx.lineTo(54, -40); wCtx.fill();
+    wCtx.restore();
+  }
+  drawEar(-1);
+  drawEar(1);
+
+  var headGrad = wCtx.createRadialGradient(-15, -35, 10, 0, -20, 75);
+  if (wolfMood === 'angry') {
+    headGrad.addColorStop(0, '#991b1b');
+    headGrad.addColorStop(1, '#450a0a');
+  } else {
+    headGrad.addColorStop(0, '#94a3b8');
+    headGrad.addColorStop(0.6, '#475569');
+    headGrad.addColorStop(1, '#1e293b');
+  }
+  wCtx.fillStyle = headGrad;
+  wCtx.beginPath();
+  wCtx.moveTo(0, -78);
+  wCtx.bezierCurveTo(45, -78, 72, -45, 78, -12);
+  wCtx.lineTo(66, -4);
+  wCtx.lineTo(74, 10);
+  wCtx.quadraticCurveTo(42, 48, 0, 52);
+  wCtx.quadraticCurveTo(-42, 48, -74, 10);
+  wCtx.lineTo(-66, -4);
+  wCtx.lineTo(-78, -12);
+  wCtx.bezierCurveTo(-72, -45, -45, -78, 0, -78);
+  wCtx.fill();
+
+  var muzzleGrad = wCtx.createRadialGradient(0, 12, 5, 0, 15, 58);
+  muzzleGrad.addColorStop(0, '#ffffff');
+  muzzleGrad.addColorStop(1, '#cbd5e1');
+  wCtx.fillStyle = muzzleGrad;
+  wCtx.beginPath();
+  wCtx.moveTo(-64, 4);
+  wCtx.quadraticCurveTo(-30, -8, 0, 2);
+  wCtx.quadraticCurveTo(30, -8, 64, 4);
+  wCtx.quadraticCurveTo(45, 48, 0, 50);
+  wCtx.quadraticCurveTo(-45, 48, -64, 4);
+  wCtx.fill();
+
+  wCtx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  wCtx.beginPath(); wCtx.ellipse(0, -14, 14, 24, 0, 0, Math.PI * 2); wCtx.fill();
+
+  var blink = Math.sin(tick * 0.45) > 0.97 ? 0.1 : 1;
+  function drawEye(ex) {
+    wCtx.save();
+    wCtx.translate(ex, -26);
+    wCtx.scale(1, blink);
+    wCtx.fillStyle = '#090d16';
+    wCtx.beginPath(); wCtx.ellipse(0, 0, 13, 10, ex < 0 ? 0.15 : -0.15, 0, Math.PI * 2); wCtx.fill();
+    var iris = wCtx.createRadialGradient(0, 0, 2, 0, 0, 9);
+    iris.addColorStop(0, wolfMood === 'angry' ? '#ef4444' : '#f59e0b');
+    iris.addColorStop(1, wolfMood === 'angry' ? '#7f1d1d' : '#b45309');
+    wCtx.fillStyle = iris;
+    wCtx.beginPath(); wCtx.arc(0, 0, 8.5, 0, Math.PI * 2); wCtx.fill();
+    wCtx.fillStyle = '#05080f';
+    wCtx.beginPath(); wCtx.arc(0, 0, 4, 0, Math.PI * 2); wCtx.fill();
+    wCtx.fillStyle = '#ffffff';
+    wCtx.beginPath(); wCtx.arc(-3, -3, 2.3, 0, Math.PI * 2); wCtx.fill();
+    wCtx.restore();
+  }
+  drawEye(-26);
+  drawEye(26);
+
+  wCtx.strokeStyle = '#0f172a';
+  wCtx.lineWidth = 5;
+  wCtx.lineCap = 'round';
+  wCtx.beginPath();
+  if (wolfMood === 'angry') {
+    wCtx.moveTo(-42, -44); wCtx.lineTo(-14, -33);
+    wCtx.moveTo(42, -44); wCtx.lineTo(14, -33);
+  } else if (wolfMood === 'happy') {
+    wCtx.moveTo(-42, -38); wCtx.quadraticCurveTo(-26, -46, -14, -38);
+    wCtx.moveTo(42, -38); wCtx.quadraticCurveTo(26, -46, 14, -38);
+  } else {
+    wCtx.moveTo(-42, -38); wCtx.lineTo(-14, -36);
+    wCtx.moveTo(42, -38); wCtx.lineTo(14, -36);
+  }
+  wCtx.stroke();
+
+  var noseGrad = wCtx.createRadialGradient(-3, 5, 2, 0, 8, 16);
+  noseGrad.addColorStop(0, '#475569');
+  noseGrad.addColorStop(1, '#090d16');
+  wCtx.fillStyle = noseGrad;
+  wCtx.beginPath();
+  wCtx.moveTo(-14, 4);
+  wCtx.quadraticCurveTo(0, 0, 14, 4);
+  wCtx.quadraticCurveTo(10, 18, 0, 20);
+  wCtx.quadraticCurveTo(-10, 18, -14, 4);
+  wCtx.fill();
+  wCtx.fillStyle = 'rgba(255,255,255,0.45)';
+  wCtx.beginPath(); wCtx.ellipse(-4, 5, 4, 2, -0.3, 0, Math.PI * 2); wCtx.fill();
+
+  wCtx.strokeStyle = '#0f172a';
+  wCtx.lineWidth = 3.5;
+  wCtx.beginPath();
+  if (wolfMood === 'angry') {
+    wCtx.moveTo(-20, 34); wCtx.quadraticCurveTo(0, 22, 20, 34);
+    wCtx.stroke();
+    wCtx.fillStyle = '#fff';
+    wCtx.beginPath(); wCtx.moveTo(-12, 30); wCtx.lineTo(-9, 37); wCtx.lineTo(-6, 30); wCtx.fill();
+    wCtx.beginPath(); wCtx.moveTo(12, 30); wCtx.lineTo(9, 37); wCtx.lineTo(6, 30); wCtx.fill();
+  } else if (wolfMood === 'happy') {
+    wCtx.moveTo(-22, 26); wCtx.quadraticCurveTo(0, 44, 22, 26);
+    wCtx.stroke();
+  } else {
+    wCtx.moveTo(-18, 29); wCtx.quadraticCurveTo(0, 37, 18, 29);
+    wCtx.stroke();
+  }
+
+  var ptrRot = wolfMood === 'explain' ? Math.sin(tick * 3.5) * 0.25 : 0;
+  wCtx.save();
+  wCtx.translate(-52, 65);
+  wCtx.rotate(ptrRot);
+  wCtx.strokeStyle = '#fbbf24';
+  wCtx.lineWidth = 4;
+  wCtx.beginPath(); wCtx.moveTo(0, 0); wCtx.lineTo(-62, -68); wCtx.stroke();
+  wCtx.fillStyle = '#475569';
+  wCtx.beginPath(); wCtx.arc(0, 0, 13, 0, Math.PI * 2); wCtx.fill();
+  wCtx.restore();
+
+  wCtx.restore();
+  requestAnimationFrame(drawRealisticWolf);
+}
+drawRealisticWolf();
+
+var canvas = document.getElementById('board-canvas');
+var ctx = canvas.getContext('2d');
+var drawing = false;
+
+canvas.addEventListener('pointerdown', function(e) {
+  drawing = true;
+  var r = canvas.getBoundingClientRect();
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo((e.clientX - r.left) * (canvas.width / r.width), (e.clientY - r.top) * (canvas.height / r.height));
+});
+canvas.addEventListener('pointermove', function(e) {
+  if (!drawing) return;
+  var r = canvas.getBoundingClientRect();
+  ctx.lineTo((e.clientX - r.left) * (canvas.width / r.width), (e.clientY - r.top) * (canvas.height / r.height));
+  ctx.stroke();
+});
+window.addEventListener('pointerup', function() { drawing = false; });
+
+function clearBoard() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawDiagram(nodes) {
+  clearBoard();
+  if (!nodes || !nodes.length) return;
+  var count = Math.min(nodes.length, 4);
+  var w = 155, h = 70, gap = 26;
+  var startX = (canvas.width - (count * w + (count - 1) * gap)) / 2;
+  for (var i = 0; i < count; i++) {
+    var x = startX + i * (w + gap), y = 70;
+    ctx.strokeStyle = i % 2 === 0 ? '#fde047' : '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(nodes[i]).slice(0, 19), x + w / 2, y + 40);
+    if (i < count - 1) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x + w + 4, y + h / 2);
+      ctx.lineTo(x + w + gap - 4, y + h / 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function callAI(promptText) {
+  if (provider === 'gemini') {
+    var parts = [{ text: promptText }];
+    if (uploadedBase64) parts.push({ inline_data: { mime_type: uploadedMime, data: uploadedBase64 } });
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: parts }] })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.error) throw new Error(d.error.message);
+      return d.candidates[0].content.parts[0].text;
+    });
+  } else {
+    var url = provider === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://openrouter.ai/api/v1/chat/completions';
+    var model = provider === 'groq'
+      ? (uploadedBase64 ? 'llama-3.2-11b-vision-preview' : 'llama-3.3-70b-versatile')
+      : 'google/gemini-2.0-flash-exp:free';
+    var content = [{ type: 'text', text: promptText }];
+    if (uploadedBase64) {
+      content.push({ type: 'image_url', image_url: { url: 'data:' + uploadedMime + ';base64,' + uploadedBase64 } });
+    }
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: model, messages: [{ role: 'user', content: content }] })
+    }).then(function(r) { return r.json(); }).then(function(d) {
+      if (d.error) throw new Error(d.error.message);
+      return d.choices[0].message.content;
+    });
+  }
+}
+
+function explainOnBoard() {
+  var topic = document.getElementById('topic-input').value.trim();
+  if (!topic && !uploadedBase64) {
+    setWolfState('angry', 'Эй! Напиши вопрос или прикрепи фото!');
+    return;
+  }
+  if (!apiKey) {
+    setWolfState('angry', 'Сначала вставь бесплатный ключ во вкладке «Настройка ИИ»!');
+    return;
+  }
+  setWolfState('explain', 'Изучаю материал и рисую на доске...');
+  var prompt = 'Ты крутой репетитор-Волк у доски. Разбери ' + (uploadedBase64 ? 'прикреплённое фото лекции/задания ' : '') + (topic ? 'по запросу: ' + topic : '') + '. Объясни понятно (до 650 символов) и дай 3-4 коротких этапа для схемы. Ответ строго в чистом JSON без markdown: {"text":"объяснение","diagram":["Шаг 1","Шаг 2","Шаг 3"]}';
+  callAI(prompt).then(function(raw) {
+    var cleanJson = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+    var parsed = JSON.parse(cleanJson);
+    document.getElementById('board-text').textContent = parsed.text;
+    drawDiagram(parsed.diagram);
+    setWolfState('happy', 'Всё разобрал на доске! Понятно?');
+  }).catch(function(e) {
+    document.getElementById('board-text').textContent = 'Ошибка ИИ: ' + e.message;
+    setWolfState('angry', 'Ошибка! Проверь ключ в настройках!');
+  });
+}
+
+function generateQuiz() {
+  var topic = document.getElementById('quiz-topic').value.trim();
+  if (!topic && !uploadedBase64) { setWolfState('angry', 'Загрузи фото или напиши тему!'); return; }
+  if (!apiKey) { setWolfState('angry', 'Сначала вставь ключ в Настройках ИИ!'); return; }
+
+  setWolfState('explain', 'Составляю вопрос по материалу...');
+  var prompt = 'Составь 1 проверочный тестовый вопрос ' + (uploadedBase64 ? 'по прикреплённому фото конспекта' : 'по теме ' + topic) + '. Верни строго чистый JSON без markdown: {"q":"вопрос","options":["правильный ответ","неправильный 1","неправильный 2"]}';
+  callAI(prompt).then(function(raw) {
+    var cleanJson = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1);
+    var obj = JSON.parse(cleanJson);
+    document.getElementById('quiz-box').style.display = 'block';
+    document.getElementById('q-question').textContent = obj.q;
+    var box = document.getElementById('q-options');
+    box.innerHTML = '';
+
+    var items = obj.options.map(function(t, i) { return { t: t, ok: i === 0 }; });
+    items.sort(function() { return Math.random() - 0.5; });
+    items.forEach(function(item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quiz-opt';
+      btn.textContent = item.t;
+      btn.onclick = function() {
+        var all = document.querySelectorAll('.quiz-opt');
+        for (var k = 0; k < all.length; k++) all[k].disabled = true;
+        if (item.ok) { btn.classList.add('correct'); setWolfState('happy', 'ВЕРНО! Молодец!'); }
+        else { btn.classList.add('wrong'); setWolfState('angry', 'ОШИБКА! Р-р-р! Иди учи на доску!'); }
+      };
+      box.appendChild(btn);
+    });
+    setWolfState('idle', 'Отвечай! Без глупых ошибок!');
+  }).catch(function(e) {
+    setWolfState('angry', 'Ошибка: ' + e.message);
+  });
+}
+</script>
+</body>
+</html>
